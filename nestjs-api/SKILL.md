@@ -256,19 +256,24 @@ nest-cli.json                                 Swagger CLI plugin enabled
 src/main.ts                                   bootstrap: Swagger, shutdown hooks, listen
 src/app.setup.ts                              trust proxy, security headers, CSRF, CORS, prefix,
                                               ValidationPipe — shared with e2e
-src/app.module.ts                             global guards (throttle → auth → permissions),
-                                              interceptors, filter, in order
+src/app.module.ts                             global guards (throttle → auth → mfa → permissions →
+                                              fresh proof), interceptors, filter, in order
 src/common/throttle.ts                        named throttlers + @StrictThrottle()
 src/common/security/strip-credentials.ts      credential key matcher + deep strip (with spec)
+src/common/security/secret-box.ts             AES-256-GCM with a rotating key list (with spec)
 src/common/interceptors/strip-credentials.interceptor.ts  strips credentials from every response
 src/config/configuration.ts                   typed config object
 src/config/validation.ts                      boot-time env validation (Joi)
-src/common/types.ts                           AuthenticatedUser, Paginated<T>
+src/common/types.ts                           AuthenticatedUser (with mfa state), Paginated<T>
 src/common/permissions.ts                     permission registry + seed list
 src/common/decorators/*.ts                    @Public, @CurrentUser, @RequirePermissions, @Audit,
-                                              @SkipEnvelope, @ExposeCredentials
+                                              @SkipEnvelope, @ExposeCredentials,
+                                              @AllowPendingMfa, @RequireFreshProof
 src/common/guards/jwt-auth.guard.ts           global authentication with @Public opt-out
+src/common/guards/mfa.guard.ts                refuses pending sessions off the allow-list (with spec)
 src/common/guards/permissions.guard.ts        permission check, denial recorded
+src/common/guards/fresh-proof.guard.ts        step-up: 403 reauth_required without a recent proof
+                                              (with spec)
 src/common/interceptors/response.interceptor.ts   success envelope + pagination lift
 src/common/filters/all-exceptions.filter.ts   error envelope, no leaked internals
 src/common/docs/api-responses.ts              shared Swagger builders for the envelope
@@ -277,6 +282,8 @@ src/database/database.module.ts               TypeORM, migrations, never synchro
 src/database/data-source.ts                   TypeORM CLI data source
 src/health/                                   liveness + readiness with terminus
 src/modules/auth/                             JWT strategy (cookie then bearer), cookie helpers
+src/modules/auth/mfa/                         totp.ts (RFC 6238, replay-safe), recovery-codes.ts,
+                                              each with a spec
 src/modules/audit/                            append-only audit log, interceptor, service
 src/modules/things/                           a complete feature module:
   things.module.ts  things.controller.ts  things.service.ts  things.doc.ts

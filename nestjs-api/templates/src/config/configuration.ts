@@ -16,6 +16,13 @@ export interface AppConfig {
     names: { access: string; refresh: string };
   };
   docs: { enabled: boolean };
+  // OPTIONAL (decision gate 12)
+  mfa: {
+    encryptionKeys: string; // comma-separated base64, newest first; see common/security/secret-box.ts
+    issuer: string; // label an authenticator app shows
+    freshProofTtl: number; // seconds a TOTP or passkey proof authorises sensitive routes
+    pendingTtl: number; // seconds a pending (first factor only) token lives
+  };
   security: {
     trustProxy: string | number | boolean;
     rateLimit: { ttlMs: number; limit: number; strictLimit: number };
@@ -65,6 +72,12 @@ export default (): AppConfig => ({
     },
   },
   docs: { enabled: process.env.API_DOCS_ENABLED !== 'false' },
+  mfa: {
+    encryptionKeys: process.env.MFA_ENCRYPTION_KEYS ?? '',
+    issuer: process.env.MFA_ISSUER ?? 'Things API',
+    freshProofTtl: parseInt(process.env.FRESH_PROOF_TTL ?? '600', 10),
+    pendingTtl: parseInt(process.env.MFA_PENDING_TTL ?? '300', 10),
+  },
   security: {
     trustProxy: parseTrustProxy(process.env.TRUST_PROXY),
     rateLimit: {

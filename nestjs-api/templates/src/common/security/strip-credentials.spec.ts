@@ -32,7 +32,7 @@ describe('stripCredentials', () => {
   });
 
   it('matches regardless of casing and separators', () => {
-    for (const key of ['password', 'PASSWORD', 'password_hash', 'new-password', 'mfaSecret', 'webhook_secret', 'resetToken', 'otp', 'pin']) {
+    for (const key of ['password', 'PASSWORD', 'password_hash', 'new-password', 'mfaSecret', 'webhook_secret', 'resetToken', 'otp', 'pin', 'totpSecret', 'recoveryCodeHashes', 'recovery_code']) {
       expect(isSensitiveKey(key)).toBe(true);
     }
     for (const key of ['id', 'name', 'tokenCount', 'pinned', 'spinner', 'passwordUpdatedAt', 'status']) {
