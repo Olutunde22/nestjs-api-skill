@@ -22,7 +22,7 @@ unit tests pass against exactly these versions:
 | `cookie-parser` | 1.4 | |
 | `rxjs` | 7.8 | |
 | `reflect-metadata` | 0.2 | |
-| `typescript` | 7.0 | |
+| `typescript` | 7.0 | `@nestjs/swagger` 12.1 still declares a peer of `^5.5 \|\| ^6`: install with `--legacy-peer-deps` (or pin 6.x) until it widens |
 | `@types/express` | 5.0 | Express 5 types route params as `string \| string[]` |
 | `supertest` | 7.3 | |
 
@@ -68,3 +68,9 @@ npm install -D @nestjs/cli @nestjs/schematics @nestjs/testing typescript superte
 
 Swap `npm install` for `pnpm add` / `bun add` per decision gate 11, and add the test runner from
 decision gate 10 (`jest ts-jest @types/jest` or `vitest`).
+
+**TypeScript 7 caveats.** npm refuses the install above because `@nestjs/swagger` 12.1's peer
+range stops at TypeScript 6: add `--legacy-peer-deps` (pnpm: `strict-peer-dependencies=false`), or
+pin `typescript@6` if you'd rather keep peer checks strict. `ts-jest` doesn't support TypeScript 7
+yet; see `testing.md` for running Jest without it. TypeScript 7 also dropped
+`moduleResolution: node10`: use `nodenext` (CommonJS or ESM) or `bundler`.
