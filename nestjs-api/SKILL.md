@@ -19,7 +19,7 @@ description: >-
   persistence logic belongs.
 metadata:
   author: Olutunde22
-  version: '1.0.0'
+  version: '1.1.0'
   nestjs: '12'
 ---
 
@@ -209,6 +209,8 @@ For a **new API**, in this order — each step boots before the next exists:
 9. **Authorization + audit** — permission registry, guard, `@Audit` + interceptor.
 10. **Health** — `/health/live` and `/health/ready` (excluded from the prefix and the envelope).
 11. **First feature module** end-to-end, then the rest.
+12. **Security check** on the whole API (see below); run the full audit before the first
+    production release.
 
 For a **feature module**, in this order:
 
@@ -221,12 +223,28 @@ For a **feature module**, in this order:
 7. **Permissions** — new keys in the registry and its seed; mark sensitive routes (role or
    permission changes, user activation, bulk messaging, exports) `@RequireFreshProof()`.
 8. **Tests** — service unit tests, then one e2e for the critical path.
+9. **Security check** — if the module touches auth, input, persistence, config, outbound calls
+   or files (see below).
 
 For a **refactor**, order by risk reduction, one module per review: global `ValidationPipe` +
 exception filter first (cheap, immediately safer), then the global auth guard with `@Public()`,
 then envelope + doc files, then permissions and audit, then the second factor (pending-session
 state and `MfaGuard` before enrolment screens), then config validation, then migrations
-replacing `synchronize`.
+replacing `synchronize`. Finish with a security check on each module's diff, and a full audit
+once the last module is moved.
+
+## Security check
+
+Before merging any change that touches auth, authorization, MFA, input handling, persistence,
+config or secrets, CORS/CSRF/headers, outbound calls or file handling, run the
+`security-audit` skill on the diff in its **guidance mode** (a focused review, not the full
+six-phase audit). Fix anything at medium or above before merge; record lows in the PR. Run the
+skill's **full audit mode** before the first production release and after any auth or MFA
+redesign.
+
+If the `security-audit` skill isn't installed, run the checklist in
+`references/security-check.md` instead and say so in the PR. That file also has the invocation,
+the pass bar and the severity anchors.
 
 ## Layer rules
 
@@ -244,6 +262,7 @@ Load the matching reference before writing code in that layer.
 | Config | `references/config.md` | Typed, validated at boot, secrets required outside development. |
 | Testing | `references/testing.md` | Unit-test services with plain constructors; e2e with the real global setup. |
 | Security & ops | `references/security-and-ops.md` | Headers, exact CORS allowlist, CSRF, rate limits, credential stripping, health, shutdown. |
+| Security check | `references/security-check.md` | Review every security-relevant diff with `security-audit`; no medium or above at merge. |
 | Packages | `references/packages.md` | Latest major of everything; all `@nestjs/*` on the same major. |
 
 ## Templates
