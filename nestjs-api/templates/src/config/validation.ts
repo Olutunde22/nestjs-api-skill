@@ -23,9 +23,18 @@ const keyList = Joi.string().custom((value: string, helpers) => {
     return helpers.message({ custom: `MFA_ENCRYPTION_KEYS is invalid: ${(err as Error).message}` });
   }
 });
+// LOAD-BEARING: the development key is published in this repository, so anything sealed with it
+// is readable by anyone. Staging and production refuse it, anywhere in the list.
+const notDevKey = Joi.string().custom((value: string, helpers) =>
+  value.split(',').some((key) => key.trim() === DEV_MFA_KEY)
+    ? helpers.message({
+        custom: 'MFA_ENCRYPTION_KEYS contains the published development key; generate your own',
+      })
+    : value,
+);
 const mfaEncryptionKeys = Joi.string().when('APP_ENV', {
   is: Joi.valid('staging', 'production'),
-  then: keyList.required(),
+  then: keyList.concat(notDevKey).required(),
   otherwise: keyList.default(DEV_MFA_KEY),
 });
 

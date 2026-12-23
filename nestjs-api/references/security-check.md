@@ -90,52 +90,62 @@ the PR** ("security-audit skill not installed; checklist run instead"). Each is 
 
 ### Second factor (skip if decision gate 12 is "none")
 
-6. Does a pending session reach only routes marked `@AllowPendingMfa()`, and is a missing or
-   unknown `mfa` claim treated as pending? (`common/guards/mfa.guard.ts`, `jwt.strategy.ts`)
-7. Is a verified token issued fresh on success, never a pending one upgraded in place or
+Items marked **Blocks merge** are MFA bypasses: no justification is accepted, fix them.
+
+6. **Blocks merge.** Does a pending session reach only routes marked `@AllowPendingMfa()`, and
+   is a missing or unknown `mfa` claim treated as pending? (`common/guards/mfa.guard.ts`, `jwt.strategy.ts`)
+7. **Blocks merge.** Is a verified token issued fresh on success, never a pending one upgraded in place or
    state taken from the request? (the verify and confirm services)
 8. Is the TOTP secret encrypted at rest with a validated key list, and the step stored to
    refuse replay with a conditional update? (`common/security/secret-box.ts`,
    `modules/auth/mfa/totp.ts`)
-9. Are recovery codes hashed, single-use, consumed atomically, and unable to set
+9. **Blocks merge.** Are recovery codes hashed, single-use, consumed atomically, and unable to set
    `freshProofAt`? (`modules/auth/mfa/recovery-codes.ts`, the recovery service)
 10. Do verify, confirm and recovery routes have `@StrictThrottle()` and a per-account failure
     lockout? (the controller, the service)
 11. Do the sensitive routes in `references/mfa.md` carry `@RequireFreshProof()`?
     (the controller)
 12. Are passkey refusal reasons logged and never returned? (the passkey service)
+13. Does refresh reload the user, confirm the second factor still exists, and never copy or
+    renew `fpa`? (the refresh service, `modules/auth/jwt.strategy.ts`)
+14. Do staging and production refuse the published development `MFA_ENCRYPTION_KEYS`, and does
+    every deploy set `APP_ENV`? (`config/validation.ts`)
+15. Do verify, recovery and forgot routes answer identically for an unknown user, a wrong code
+    and a locked account (no user enumeration)? (the controller, the service)
+16. Does a provisioned account enrol through a one-time invite or verified link, not the
+    password alone? (the enrolment service)
 
 ### Input and persistence
 
-13. Does every body and query use a concrete DTO class with validators, imported by value?
+17. Does every body and query use a concrete DTO class with validators, imported by value?
     (`dto/*.ts`, the controller)
-14. Is user input never concatenated into SQL, a file path, a URL or a shell command?
+18. Is user input never concatenated into SQL, a file path, a URL or a shell command?
     (the service, any raw query)
-15. Can a client set a field it shouldn't (role, owner, status) because the DTO or the update
+19. Can a client set a field it shouldn't (role, owner, status) because the DTO or the update
     lets it through? (`dto/update-*.dto.ts`, the service)
-16. Does the migration avoid `synchronize`, and are read-only sources never written?
+20. Does the migration avoid `synchronize`, and are read-only sources never written?
     (`database/database.module.ts`)
 
 ### Config, headers, transport
 
-17. Is every new secret in `config/validation.ts`, required outside development, and read
+21. Is every new secret in `config/validation.ts`, required outside development, and read
     only through `configuration.ts`? (`config/`)
-18. Is CORS an exact allowlist, and does CSRF trust the same list? (`app.setup.ts`)
-19. Are `useSecurityHeaders()` and `enableCsrfProtection()` still called before any
+22. Is CORS an exact allowlist, and does CSRF trust the same list? (`app.setup.ts`)
+23. Are `useSecurityHeaders()` and `enableCsrfProtection()` still called before any
     `app.use()`? (`app.setup.ts`)
-20. Does every credential or messaging endpoint have `@StrictThrottle()`? (the controller)
+24. Does every credential or messaging endpoint have `@StrictThrottle()`? (the controller)
 
 ### Output, logs, outbound, files
 
-21. Does a response ever include a hash, secret, token or code, and did someone reach for
+25. Does a response ever include a hash, secret, token or code, and did someone reach for
     `@ExposeCredentials` to allow it? (the controller, `strip-credentials.ts`)
-22. Do logs, audit summaries and error messages carry only ids, never credentials or
+26. Do logs, audit summaries and error messages carry only ids, never credentials or
     personal data? (the service, `audit.service.ts`)
-23. Does the global filter still return a generic message for non-HTTP errors?
+27. Does the global filter still return a generic message for non-HTTP errors?
     (`common/filters/all-exceptions.filter.ts`)
-24. Do outbound calls go through the injected client with a timeout, and is a user-supplied
+28. Do outbound calls go through the injected client with a timeout, and is a user-supplied
     URL checked against an allowlist before it is fetched? (the client, the service)
-25. Are uploads and exports size-limited, streamed, and kept off user-controlled paths?
+29. Are uploads and exports size-limited, streamed, and kept off user-controlled paths?
     (the controller, the service)
-26. Is each state change on a sensitive route audited, including denials?
+30. Is each state change on a sensitive route audited, including denials?
     (`@Audit`, `common/guards/permissions.guard.ts`)
