@@ -73,6 +73,11 @@ v12 ships `@nestjs/authentication` (sessions, access tokens, a credential-provid
 own global `AuthenticationGuard` and `@Public()`). It's a reasonable choice for a new v12 project
 (decision gate 4). Don't run it alongside a Passport global guard — pick one.
 
+## Second factor
+
+TOTP, recovery codes, passkeys, the pending-session state and step-up for sensitive routes are
+in `mfa.md` (decision gate 12). The guard order becomes throttle → auth → MFA → permissions.
+
 ## Authorize with permissions, not roles
 
 ```ts

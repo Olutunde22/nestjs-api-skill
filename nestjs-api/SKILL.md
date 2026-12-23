@@ -8,7 +8,8 @@ description: >-
   with denials recorded, class-validator DTOs on a whitelisting ValidationPipe, typed and
   validated configuration that refuses to boot on a missing secret, built-in security headers
   and CSRF protection, an exact CORS allowlist, rate limiting with a strict preset for
-  credential endpoints, credential stripping from every response, TypeORM with
+  credential endpoints, credential stripping from every response, an optional second factor
+  (TOTP, recovery codes, step-up for sensitive routes), TypeORM with
   migrations (never synchronize) and optional read-only data sources, external services
   behind an injected interface, and Swagger documentation kept out of controllers in one
   `<feature>.doc.ts` file per module whose decorators are composed with applyDecorators.
@@ -70,11 +71,17 @@ project already exists, read the answers out of the code rather than asking.
 | 9 | **Config validation** | Joi (≥ 18) · Zod/Standard Schema · class-validator `validate()` | `config/validation.ts`, boot behaviour |
 | 10 | **Test runner** | Jest (CommonJS default) · Vitest (ESM default) | specs, e2e config, CI |
 | 11 | **Package manager** | npm · pnpm · bun | scripts, CI, lockfile |
+| 12 | **Second factor** | required for everyone · required for privileged roles, optional for others · optional · none | guard order, pending-session state, enrolment flow, step-up, recovery, audit |
 
 Defaults when a project has no opinion: **1** CommonJS, **2** first option, **3**
 class-validator, **4** Passport JWT in an httpOnly cookie with bearer fallback, **5**
 permission registry, **6** `@Audit` on mutations, **7** TypeORM + migrations, **8** single DB,
-**9** Joi, **10** Jest, **11** npm.
+**9** Joi, **10** Jest, **11** npm, **12** required when the API has staff or other privileged
+users, otherwise optional.
+
+> Question 12 is about the second factor, not the mechanism. Passkeys (WebAuthn) layer on top:
+> they can be a first factor or a step-up proof, and they don't replace the decision. See
+> `references/mfa.md`.
 
 > Question 3 shapes Swagger. The `*.doc.ts` pattern documents *responses* the same way under
 > both options, but request bodies are documented by `@ApiProperty` on class DTOs (or the CLI
@@ -120,6 +127,11 @@ keep the rest.
 - **Credential stripping on every response.** `StripCredentialsInterceptor` removes passwords,
   hashes, OTPs, PINs, secrets, keys and tokens at any depth; a route exposes one only by naming
   it with `@ExposeCredentials(...)`.
+
+- **Only when gate 12 isn't "none":** a session that has passed only its first factor reaches
+  nothing but the allow-listed enrolment, verification, logout and `me` routes (`MfaGuard`,
+  fail closed); a recovery code never satisfies a fresh proof; TOTP secrets are encrypted at
+  rest and recovery codes stored hashed, single-use and consumed atomically.
 
 If a project wants to skip one of these, that's a correctness discussion, not a configuration
 choice. Say so plainly rather than quietly complying.
@@ -191,9 +203,12 @@ For a **new API**, in this order — each step boots before the next exists:
    `common/docs/api-responses.ts`, rate limiting with the strict preset.
 6. **Data** — `DatabaseModule`, first migration.
 7. **Auth** — strategy, global guard, `@Public()`, `@CurrentUser()`, login/refresh/logout.
-8. **Authorization + audit** — permission registry, guard, `@Audit` + interceptor.
-9. **Health** — `/health/live` and `/health/ready` (excluded from the prefix and the envelope).
-10. **First feature module** end-to-end, then the rest.
+8. **Second factor** (unless gate 12 is "none") — pending-session claim, `MfaGuard`,
+   `@AllowPendingMfa()`, enrolment and verify routes, recovery codes, `@RequireFreshProof()`.
+   Read `references/mfa.md`.
+9. **Authorization + audit** — permission registry, guard, `@Audit` + interceptor.
+10. **Health** — `/health/live` and `/health/ready` (excluded from the prefix and the envelope).
+11. **First feature module** end-to-end, then the rest.
 
 For a **feature module**, in this order:
 
@@ -203,12 +218,14 @@ For a **feature module**, in this order:
 4. **Doc file** — one decorator per endpoint, every status documented.
 5. **Controller** — route + guard decorators + doc decorator + one service call.
 6. **Module** — `forFeature`, providers, exports; register in `AppModule`.
-7. **Permissions** — new keys in the registry and its seed.
+7. **Permissions** — new keys in the registry and its seed; mark sensitive routes (role or
+   permission changes, user activation, bulk messaging, exports) `@RequireFreshProof()`.
 8. **Tests** — service unit tests, then one e2e for the critical path.
 
 For a **refactor**, order by risk reduction, one module per review: global `ValidationPipe` +
 exception filter first (cheap, immediately safer), then the global auth guard with `@Public()`,
-then envelope + doc files, then permissions and audit, then config validation, then migrations
+then envelope + doc files, then permissions and audit, then the second factor (pending-session
+state and `MfaGuard` before enrolment screens), then config validation, then migrations
 replacing `synchronize`.
 
 ## Layer rules
@@ -222,6 +239,7 @@ Load the matching reference before writing code in that layer.
 | Validation & DTOs | `references/validation.md` | Whitelist globally; a concrete DTO class for every body and query. |
 | Responses & errors | `references/responses-and-errors.md` | One envelope, set by the interceptor and filter, never by hand. |
 | Auth & permissions | `references/auth.md` | Authenticate globally, opt out with `@Public()`, authorize with permissions. |
+| Second factor | `references/mfa.md` | A pending session reaches only the enrolment routes; sensitive routes need a fresh proof. |
 | Data | `references/data.md` | Migrations, never `synchronize`; read-only sources are never written. |
 | Config | `references/config.md` | Typed, validated at boot, secrets required outside development. |
 | Testing | `references/testing.md` | Unit-test services with plain constructors; e2e with the real global setup. |
@@ -292,6 +310,15 @@ both once the file is in a real project; that codebase's comment conventions app
 - `app.use(...)` middleware registered before `useSecurityHeaders()`/`enableCsrfProtection()`.
 - A credential endpoint without `@StrictThrottle()`, or a strict throttler whose module-level
   `skipIf` silently disables it on every route.
+- A TOTP secret stored in plaintext, or encrypted with a key that sits in the same database.
+- Accepting a TOTP code without remembering the last accepted time step (replay).
+- Recovery codes stored in plaintext, stored reversibly, or reusable.
+- Upgrading a pending token to verified in place, or reading the MFA state from the request
+  body, instead of issuing a new token on success.
+- MFA enforced only by the frontend hiding screens, with no guard refusing a pending session.
+- A step-up check that accepts a recovery code, or that never expires.
+- Returning a passkey refusal reason (wrong origin, spent challenge, inactive user) to the
+  client instead of logging it.
 - Returning an entity with its password hash, OTP or token, relying on nothing but the
   stripping interceptor — or adding `@ExposeCredentials` to silence it.
 - A global filter registered with `app.useGlobalFilters(new X())` when it needs injected

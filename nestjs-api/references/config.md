@@ -51,6 +51,9 @@ Alternatively, split config into namespaces with `registerAs('database', () => (
   });
   ```
 
+- **Encryption keys are validated for shape, not only presence.** `MFA_ENCRYPTION_KEYS` is a
+  list of base64 keys, 32 bytes each, newest first; a key of the wrong length fails at boot
+  with a message that never echoes the key. A fixed development key is fine locally.
 - **Separate `NODE_ENV` from `APP_ENV`.** `NODE_ENV` is how the code was built (`production` on
   staging too); `APP_ENV` is where it runs (`staging`). Branch on `APP_ENV`.
 - **Refuse dangerous combinations at boot.** If a staging instance must never call the production

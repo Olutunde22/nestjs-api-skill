@@ -42,6 +42,10 @@ unit tests pass against exactly these versions:
 (`app.useSecurityHeaders()`, helmet 8's defaults) and CSRF protection
 (`app.enableCsrfProtection()`) built in. Add those packages only on Fastify or an older core.
 
+**No TOTP or crypto packages.** The second-factor templates use `node:crypto` only (AES-256-GCM,
+HMAC, SHA-256). Reach for a maintained WebAuthn library (or `@nestjs/authentication`) for
+passkeys; never write the CBOR/COSE parsing yourself outside tests.
+
 ## Runtime
 
 | What | Minimum |
