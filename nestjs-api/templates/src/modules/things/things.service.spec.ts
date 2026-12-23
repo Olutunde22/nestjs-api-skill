@@ -4,7 +4,7 @@ import { AuthenticatedUser } from '../../common/types';
 import { Thing } from './entities/thing.entity';
 import { ThingsService } from './things.service';
 
-const user: AuthenticatedUser = { id: 'u-1', username: 'ada', permissions: [] };
+const user: AuthenticatedUser = { id: 'u-1', username: 'ada', permissions: [], mfa: 'verified' };
 
 const makeRepo = () => ({
   findAndCount: jest.fn(),

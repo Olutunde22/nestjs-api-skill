@@ -1,4 +1,5 @@
 import * as Joi from 'joi';
+import { parseKeyList } from '../common/security/secret-box';
 
 // LOAD-BEARING: a secret whose absence disables a check must be required wherever real
 // traffic flows. Local development may run without it.
@@ -6,6 +7,26 @@ const requiredOutsideDev = Joi.string().when('APP_ENV', {
   is: Joi.valid('staging', 'production'),
   then: Joi.string().min(32).required(),
   otherwise: Joi.string().min(8).default('dev-only-secret-change-me'),
+});
+
+// OPTIONAL (decision gate 12). LOAD-BEARING when on: the key that encrypts TOTP secrets at rest.
+// Required wherever real traffic flows; a fixed development key keeps local setup to zero
+// steps and must never be the one a real database was written with. Comma-separated base64,
+// 32 bytes each, newest first: add a new key at the front to rotate, drop the old one once
+// nothing is sealed with it. Generate one with: openssl rand -base64 32
+const DEV_MFA_KEY = 'ZGV2LW9ubHktbWZhLWtleS1jaGFuZ2UtbWUtMDAwMDA=';
+const keyList = Joi.string().custom((value: string, helpers) => {
+  try {
+    parseKeyList(value);
+    return value;
+  } catch (err) {
+    return helpers.message({ custom: `MFA_ENCRYPTION_KEYS is invalid: ${(err as Error).message}` });
+  }
+});
+const mfaEncryptionKeys = Joi.string().when('APP_ENV', {
+  is: Joi.valid('staging', 'production'),
+  then: keyList.required(),
+  otherwise: keyList.default(DEV_MFA_KEY),
 });
 
 // CORS and CSRF both compare against serialized origins: scheme://host[:port], no path, no
@@ -44,6 +65,11 @@ export const validationSchema = Joi.object({
 
   COOKIE_SECURE: Joi.boolean().truthy('true').falsy('false').default(false),
   COOKIE_DOMAIN: Joi.string().allow('').optional(),
+
+  MFA_ENCRYPTION_KEYS: mfaEncryptionKeys,
+  MFA_ISSUER: Joi.string().min(1).max(60).default('Things API'),
+  FRESH_PROOF_TTL: Joi.number().integer().min(60).max(3600).default(600),
+  MFA_PENDING_TTL: Joi.number().integer().min(60).max(900).default(300),
 
   API_DOCS_ENABLED: Joi.boolean().truthy('true').falsy('false').default(true),
 });

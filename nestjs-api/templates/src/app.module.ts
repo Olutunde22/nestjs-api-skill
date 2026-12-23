@@ -3,7 +3,9 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
+import { FreshProofGuard } from './common/guards/fresh-proof.guard';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
+import { MfaGuard } from './common/guards/mfa.guard';
 import { PermissionsGuard } from './common/guards/permissions.guard';
 import { ResponseInterceptor } from './common/interceptors/response.interceptor';
 import { StripCredentialsInterceptor } from './common/interceptors/strip-credentials.interceptor';
@@ -47,14 +49,19 @@ import { ThingsModule } from './modules/things/things.module';
     ThingsModule,
   ],
   providers: [
-    // Guards run in registration order: rate limit, authenticate (sets req.user), authorize.
+    // Guards run in registration order: rate limit, authenticate (sets req.user), second
+    // factor (refuses pending sessions), authorize, fresh proof (step-up for sensitive routes).
     // useExisting (not useClass) so e2e tests can override them with overrideProvider().
     ThrottlerGuard,
     JwtAuthGuard,
+    MfaGuard, // OPTIONAL (decision gate 12)
     PermissionsGuard,
+    FreshProofGuard, // OPTIONAL (decision gate 12)
     { provide: APP_GUARD, useExisting: ThrottlerGuard },
     { provide: APP_GUARD, useExisting: JwtAuthGuard },
+    { provide: APP_GUARD, useExisting: MfaGuard },
     { provide: APP_GUARD, useExisting: PermissionsGuard },
+    { provide: APP_GUARD, useExisting: FreshProofGuard },
     // First registered is outermost. On the way out: the handler result passes AuditInterceptor,
     // then credentials are stripped, then ResponseInterceptor wraps the clean value.
     { provide: APP_INTERCEPTOR, useClass: ResponseInterceptor },
