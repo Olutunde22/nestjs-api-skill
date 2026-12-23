@@ -86,6 +86,10 @@ await request(app.getHttpServer())
 
 - CommonJS projects default to **Jest** (`ts-jest`). On NestJS 12 (ESM-only packages), Jest can
   load them only on Node.js **24.9+**; older Node fails with `ERR_REQUIRE_ASYNC_MODULE`.
+- `ts-jest` doesn't support TypeScript 7. Until it does, either pin `typescript@6` for the test
+  run, transform with `@swc/jest`, or compile first (`tsc`) and point Jest at the output
+  (`--rootDir dist`, `testMatch: ['**/*.spec.js']`, `node --experimental-vm-modules`). Vitest
+  (decision gate 10, ESM) is unaffected.
 - ESM projects default to **Vitest**. Same APIs for the patterns above (`vi.fn()` for `jest.fn()`).
 - The Swagger CLI plugin doesn't run under `ts-jest`; tests that assert on the generated document
   need the plugin's AST transformer configured.
