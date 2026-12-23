@@ -25,6 +25,13 @@ tests pass against the versions listed in
   read from an httpOnly cookie or a bearer header.
 - **Permissions, not roles.** A permission registry, `@RequirePermissions`, denials recorded.
 - **Append-only audit trail.** `@Audit` on mutations, written by an interceptor.
+- **Second factor.** An optional decision gate: TOTP with encrypted secrets and replay
+  protection, hashed single-use recovery codes, a pending-session state that reaches only the
+  enrolment routes, and `@RequireFreshProof()` step-up on sensitive routes. Passkeys layer on
+  top. Works with Passport JWT or `@nestjs/authentication`.
+- **Security check.** Every security-relevant diff is reviewed with the `security-audit` skill
+  before merge (no medium or above), with a full audit before the first production release and
+  a built-in checklist when the skill isn't installed.
 - **Validated input and config.** A whitelisting `ValidationPipe` with a DTO for every body and
   query; env validated at boot, with secrets required outside development.
 - **TypeORM with migrations,** never `synchronize`, plus rules for read-only data sources.
@@ -35,9 +42,10 @@ tests pass against the versions listed in
 
 ```
 nestjs-api/
-  SKILL.md        decision gate, core rules, build order, anti-patterns
+  SKILL.md        decision gate, core rules, build order, security check, anti-patterns
   references/     one file per layer: swagger-docs, modules-and-di, validation,
-                  responses-and-errors, auth, data, config, testing, security-and-ops, packages
+                  responses-and-errors, auth, mfa, data, config, testing, security-and-ops,
+                  security-check, packages
   templates/      a complete things module and every cross-cutting file it needs
 ```
 
@@ -59,6 +67,12 @@ mkdir -p ~/.claude/skills && cp -R nestjs-api ~/.claude/skills/
 
 The agent picks it up when you start or change a NestJS API. You can also ask for it by name:
 "use the nestjs-api skill to add an invoices module".
+
+## Optional companion
+
+The `security-audit` agent skill (install it separately) powers the security check.
+Without it the skill falls back to the checklist in
+[`references/security-check.md`](nestjs-api/references/security-check.md), so nothing breaks.
 
 ## Credits
 
