@@ -41,6 +41,12 @@ request-scoped providers.
 Build a minimal `ExecutionContext` and a `Reflector` stubbed for the metadata you need. Test both
 the allow and the deny path, and that a denial is recorded when auditing is on.
 
+### Second factor
+
+Guards and pure helpers (TOTP, recovery codes, the secret box) are unit-tested with fixed
+clocks and RFC vectors. Test a pending token, a token with no MFA claim, a stale proof and a
+replayed code explicitly. See "Testing MFA" in `mfa.md`.
+
 ### Outbound clients
 
 Pin the exact wire body the HTTP client sends (method, path, headers, casing). A silently dropped
