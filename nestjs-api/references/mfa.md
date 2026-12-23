@@ -51,17 +51,24 @@ The templates implement this path.
    with `mfa: 'verified'` and sets the cookies again. Never upgrade the old token in place or
    accept a client-supplied claim: the pending token a thief holds must stay pending. If you
    keep server-side sessions or a token version, rotate the id here.
-5. Guard order: `throttle → auth → mfa → permissions → fresh proof`.
+5. **Refresh** re-issues `mfa: 'verified'` only after reloading the user and checking their
+   second factor still exists (a reset one ends the session). It never copies or renews `fpa`:
+   a fresh proof comes only from a code or a user-verified passkey, never from a refresh.
+6. Guard order: `throttle → auth → mfa → permissions → fresh proof`.
 
 A controller marked `@AllowPendingMfa()` at class level is the allow-list. None of its routes
 is `@Public()`: the pending token is what identifies the user.
 
 | Route | Does | Throttle |
 |---|---|---|
-| `POST auth/mfa/enrol` | Stores an unconfirmed encrypted secret; returns `{ secret, otpauthUri }` once. | default |
-| `POST auth/mfa/confirm` | A valid first code activates it; returns recovery codes once and a new `verified` token. | `@StrictThrottle()` |
+| `POST auth/mfa/enrol` | Stores an unconfirmed encrypted secret; returns `{ secret, otpauthUri }` once, via `@ExposeCredentials('secret')`. | default |
+| `POST auth/mfa/confirm` | A valid first code activates it; returns recovery codes once, via `@ExposeCredentials('recoveryCodes')`, and a new `verified` token. | `@StrictThrottle()` |
 | `POST auth/mfa/verify` | TOTP code; returns a new `verified` token with `freshProofAt`. | `@StrictThrottle()` |
 | `POST auth/mfa/recovery` | Recovery code; returns a new `verified` token **without** `freshProofAt`. | `@StrictThrottle()` |
+
+Regenerating recovery codes (`@RequireFreshProof()`) returns them the same way. Each of these
+handlers names the one field it returns with `@ExposeCredentials(...)`; never turn the
+stripping interceptor off for them.
 
 Disabling or replacing a factor is **not** on that controller (a pending session must not
 reach it) and carries `@RequireFreshProof()`.
@@ -129,10 +136,17 @@ The package ships the machinery. Use it; don't rebuild it.
   if (!affected) throw new UnauthorizedException('Invalid code');
   ```
 
+  Do the same on `confirm`: write the accepted step to `totpLastStep`, so the enrolment code
+  cannot be replayed at `verify` in the same window.
+
 - **Enrolment is two steps.** `enrol` stores the encrypted secret as *unconfirmed* and returns
   it. It counts only when `confirm` receives a valid first code, which proves the user's app
   has it. An unconfirmed secret never satisfies `verify`. Enrolling again while confirmed
   needs a fresh proof, and keeps the old factor until the new one is confirmed.
+- **Provisioned and invited accounts** (a temporary password set by an admin) must enrol
+  through a one-time invite or an email-verified link, not the password alone: otherwise the
+  first holder of a leaked temporary password owns the factor. The enrolment email afterwards
+  is an alert, not a control.
 - Messages are the same for a wrong code, a replayed code and a locked account.
 
 ## Recovery codes
@@ -207,8 +221,9 @@ cryptography.
 - **Challenges are single-use**: consume atomically (`DELETE ... RETURNING`), expire in a
   minute or two, and bind to the browser with an `httpOnly` challenge cookie so a challenge
   fetched by one browser can't be answered by another.
-- Check the **signature counter**, but **synced passkeys report 0 forever**; a counter that
-  stays at 0 is accepted. Only a counter that goes backwards is a clone.
+- Check the **signature counter**, but **synced passkeys report 0 forever**. Accept only
+  0 → 0. If either the stored or the new counter is non-zero, require new > stored: an equal
+  non-zero counter is a replay or clone signal, as is a lower one.
 - A passkey sign-in by a user with a confirmed TOTP **still lands in pending MFA**, unless
   gate 12 explicitly says a user-verified passkey satisfies it. Write that decision down.
 - **Refusal reasons are logged and audited server-side, never returned.** The client gets one
