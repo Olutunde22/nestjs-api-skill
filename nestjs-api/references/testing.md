@@ -78,6 +78,8 @@ await request(app.getHttpServer())
   `.overrideProvider(JwtAuthGuard).useClass(FakeAuthGuard)`. With `useClass` it can't be replaced.
 - Prefer signing in through the real login route (or minting a real token with the test secret)
   over disabling auth: auth is part of the contract.
+- Test the **dead cookie**: end the session on the server, then resend its cookie. A protected
+  route returns 401, and signing in with that cookie still attached succeeds and replaces it.
 - Assert on the **envelope**, not just the status: e2e tests are what catch a doc example that
   drifted from the real shape.
 - Close the app in `afterAll`.

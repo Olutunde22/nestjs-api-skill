@@ -333,6 +333,8 @@ both once the file is in a real project; that codebase's comment conventions app
 - `origin: true` or `'*'` with `credentials: true`, or a CORS origin with a path or trailing slash.
 - Cookie auth without CSRF protection, or CSRF `trustedOrigins` that don't include the CORS
   allowlist (your own frontend then gets 403s).
+- Treating a session cookie's presence as proof of a live session, in the API or its frontend.
+  Redirecting `/login` → `/` on that basis loops once the session expires (see `auth.md`).
 - `app.use(...)` middleware registered before `useSecurityHeaders()`/`enableCsrfProtection()`.
 - A credential endpoint without `@StrictThrottle()`, or a strict throttler whose module-level
   `skipIf` silently disables it on every route.

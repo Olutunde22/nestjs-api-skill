@@ -67,6 +67,31 @@ Two workable designs; pick one:
 Refresh tokens are long-lived: sign them with a **different secret** from access tokens, rotate
 them on use, and revoke them on logout and password change.
 
+### A cookie can outlive its session
+
+The browser keeps a cookie until its `maxAge`. The server can end the session sooner: idle
+timeout, revocation, deactivation, a password change. So a cookie being present never proves
+the user is signed in; only the API can say. A frontend that treats presence as proof gets
+stuck in a redirect loop:
+
+`/` → API 401 → `/login` → "cookie present, so signed in" → `/` → … until the browser gives up
+(`ERR_TOO_MANY_REDIRECTS`) and the user has to clear cookies.
+
+What the API owes its frontends:
+
+- Answer a missing, unknown, expired or revoked session with the same **401**. Give states that
+  aren't "sign in again" (such as `mfa_required`) their own `errorCode`.
+- Offer one cheap "who am I" route (`GET /auth/me`) for checking whether a session is live.
+- **Sign-in must work when a dead session cookie is sent along**, and must replace it. Never
+  refuse or redirect a sign-in because a cookie arrived.
+- Don't rely on clearing the cookie on a 401 to break the loop. When an SSR frontend makes the
+  call, `Set-Cookie` reaches the frontend's server, not the browser.
+- Matching `maxAge` to the idle timeout doesn't fix it either: revocation still ends a session
+  early, and a sliding session would need the cookie re-sent on every extension.
+
+And the rule for the frontend: a missing cookie may send someone to login, but a present cookie
+must never send them away from it. The login page always renders.
+
 ### NestJS 12: `@nestjs/authentication`
 
 v12 ships `@nestjs/authentication` (sessions, access tokens, a credential-provider registry, its
